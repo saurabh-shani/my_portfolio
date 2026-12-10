@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'package:my_portfolio_web/widgets/about_section.dart';
@@ -32,7 +34,6 @@ class PortfolioScreen extends StatefulWidget {
 class _PortfolioScreenState extends State<PortfolioScreen> {
   final ScrollController _scrollController = ScrollController();
 
-  // Section keys
   final GlobalKey _homeKey = GlobalKey();
   final GlobalKey _aboutKey = GlobalKey();
   final GlobalKey _skillsKey = GlobalKey();
@@ -65,7 +66,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     super.dispose();
   }
 
+  // --------------------------------------------------
+  // SCROLL HANDLING
+  // --------------------------------------------------
+
   void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+
     final shouldShow = _scrollController.offset > 400;
 
     if (shouldShow != _showBackToTop) {
@@ -88,7 +95,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       if (sectionContext == null) continue;
 
       final renderObject = sectionContext.findRenderObject();
-      if (renderObject is! RenderBox || !renderObject.hasSize) continue;
+
+      if (renderObject is! RenderBox || !renderObject.hasSize) {
+        continue;
+      }
 
       final sectionTop = renderObject.localToGlobal(Offset.zero).dy;
 
@@ -97,8 +107,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       }
     }
 
-    // The final section may not be able to reach the activation line
-    // when the scroll view is close to its maximum extent.
+    // Make Contact active when the user reaches the bottom.
     if (_scrollController.position.atEdge &&
         _scrollController.position.pixels > 0) {
       currentSection = 'Contact';
@@ -113,6 +122,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
   Future<void> _scrollTo(GlobalKey key) async {
     final targetContext = key.currentContext;
+
     if (targetContext == null) return;
 
     await Scrollable.ensureVisible(
@@ -135,34 +145,53 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
   void _navigateTo(String section) {
     final key = _sectionKeys[section];
+
     if (key != null) {
       _scrollTo(key);
     }
   }
 
+  // --------------------------------------------------
+  // DESKTOP NAVIGATION
+  // --------------------------------------------------
+
   Widget _buildDesktopNavigation() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: _sectionKeys.keys.map((section) {
         final isActive = section == _activeSection;
 
-        return TextButton(
-          onPressed: () => _navigateTo(section),
-          style: TextButton.styleFrom(
-            foregroundColor: isActive
-                ? Theme.of(context).colorScheme.primary
-                : null,
-            textStyle: TextStyle(
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: TextButton(
+            onPressed: () => _navigateTo(section),
+            style: TextButton.styleFrom(
+              foregroundColor: isActive
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+              textStyle: TextStyle(
+                fontSize: 13,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
+            child: Text(section),
           ),
-          child: Text(section),
         );
       }).toList(),
     );
   }
 
+  // --------------------------------------------------
+  // MOBILE NAVIGATION
+  // --------------------------------------------------
+
   Widget _buildMobileNavigation() {
+    final theme = Theme.of(context);
+
     return PopupMenuButton<String>(
       tooltip: 'Navigate to section',
       icon: const Icon(Icons.menu_rounded),
@@ -177,7 +206,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   ? FontWeight.bold
                   : FontWeight.normal,
               color: section == _activeSection
-                  ? Theme.of(context).colorScheme.primary
+                  ? theme.colorScheme.primary
                   : null,
             ),
           ),
@@ -186,6 +215,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     );
   }
 
+  // --------------------------------------------------
+  // THEME SELECTOR
+  // --------------------------------------------------
+
   Widget _buildThemeSelector() {
     return PopupMenuButton<ThemeMode>(
       tooltip: 'Change theme',
@@ -193,19 +226,52 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       initialValue: widget.themeMode,
       onSelected: widget.onThemeChanged,
       itemBuilder: (context) => const [
-        PopupMenuItem(value: ThemeMode.system, child: Text('System theme')),
-        PopupMenuItem(value: ThemeMode.light, child: Text('Light mode')),
-        PopupMenuItem(value: ThemeMode.dark, child: Text('Dark mode')),
+        PopupMenuItem(
+          value: ThemeMode.system,
+          child: Row(
+            children: [
+              Icon(Icons.settings_suggest_outlined, size: 19),
+              SizedBox(width: 12),
+              Text('System theme'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: ThemeMode.light,
+          child: Row(
+            children: [
+              Icon(Icons.light_mode_outlined, size: 19),
+              SizedBox(width: 12),
+              Text('Light mode'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: ThemeMode.dark,
+          child: Row(
+            children: [
+              Icon(Icons.dark_mode_outlined, size: 19),
+              SizedBox(width: 12),
+              Text('Dark mode'),
+            ],
+          ),
+        ),
       ],
     );
   }
 
+  // --------------------------------------------------
+  // ACCENT COLOR SELECTOR
+  // --------------------------------------------------
+
   Widget _buildAccentSelector() {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return PopupMenuButton<String>(
       tooltip: 'Choose accent color',
       icon: Icon(
         Icons.palette_outlined,
-        color: widget.accentColors[widget.accentName],
+        color: widget.accentColors[widget.accentName] ?? colorScheme.primary,
       ),
       initialValue: widget.accentName,
       onSelected: widget.onAccentChanged,
@@ -217,6 +283,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               CircleAvatar(radius: 10, backgroundColor: entry.value),
               const SizedBox(width: 12),
               Text(entry.key),
+              if (entry.key == widget.accentName) ...[
+                const Spacer(),
+                const Icon(Icons.check_rounded, size: 18),
+              ],
             ],
           ),
         );
@@ -224,35 +294,103 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isDesktop = screenWidth >= 1000;
+  // --------------------------------------------------
+  // GLASS APP BAR
+  // --------------------------------------------------
 
-    return Scaffold(
-      appBar: AppBar(
-        title: InkWell(
-          onTap: _scrollToTop,
-          child: const Text(
-            'Saurabh Shani.',
-            style: TextStyle(fontWeight: FontWeight.bold),
+  PreferredSizeWidget _buildGlassAppBar() {
+    final theme = Theme.of(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
+    final isDesktop = screenWidth >= 1100;
+    final isCompact = screenWidth < 420;
+
+    return AppBar(
+      automaticallyImplyLeading: false,
+      toolbarHeight: 76,
+      backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.72),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      flexibleSpace: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.15),
+                ),
+              ),
+            ),
           ),
         ),
-        actions: [
-          if (isDesktop)
-            _buildDesktopNavigation()
-          else
-            _buildMobileNavigation(),
-          _buildThemeSelector(),
-          _buildAccentSelector(),
-          const SizedBox(width: 12),
-        ],
       ),
+      title: InkWell(
+        onTap: _scrollToTop,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'S',
+                  style: TextStyle(
+                    color: theme.colorScheme.onPrimary,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 20,
+                  ),
+                ),
+              ),
+              if (!isCompact) ...[
+                const SizedBox(width: 10),
+                const Text(
+                  'Saurabh Shani',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (isDesktop) _buildDesktopNavigation() else _buildMobileNavigation(),
+        _buildThemeSelector(),
+        _buildAccentSelector(),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
+  // --------------------------------------------------
+  // MAIN PORTFOLIO
+  // --------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: _buildGlassAppBar(),
       body: SingleChildScrollView(
         controller: _scrollController,
         child: Column(
           children: [
-            KeyedSubtree(key: _homeKey, child: const HeroSection()),
+            KeyedSubtree(
+              key: _homeKey,
+              child: HeroSection(onContactTap: () => _scrollTo(_contactKey)),
+            ),
             KeyedSubtree(
               key: _aboutKey,
               child: ScrollReveal(
@@ -291,13 +429,17 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           ],
         ),
       ),
-      floatingActionButton: AnimatedScale(
-        scale: _showBackToTop ? 1 : 0,
-        duration: const Duration(milliseconds: 200),
-        child: FloatingActionButton.small(
-          onPressed: _scrollToTop,
-          tooltip: 'Back to top',
-          child: const Icon(Icons.arrow_upward_rounded),
+      floatingActionButton: IgnorePointer(
+        ignoring: !_showBackToTop,
+        child: AnimatedScale(
+          scale: _showBackToTop ? 1 : 0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          child: FloatingActionButton.small(
+            onPressed: _scrollToTop,
+            tooltip: 'Back to top',
+            child: const Icon(Icons.arrow_upward_rounded),
+          ),
         ),
       ),
     );
